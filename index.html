@@ -1,0 +1,453 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Grid Sheets — with turnaround</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --ink:#15171A;
+  --ink-2:#4A5058;
+  --ink-3:#7B828C;
+  --rule:#C9CDD3;
+  --rule-hard:#15171A;
+  --band:#ECEEF1;
+  --paper:#FFFFFF;
+  --desk:#5A6068;
+  --flag:#C2300B;
+  --flag-bg:#FBE9E3;
+  --display:'Barlow Condensed','Arial Narrow',sans-serif;
+  --body:'Inter',system-ui,-apple-system,sans-serif;
+  --mono:'IBM Plex Mono',Consolas,monospace;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--desk);color:var(--ink);font-family:var(--body);font-size:14px}
+
+/* ---------- toolbar ---------- */
+.bar{background:#2E3238;color:#E8EAED;padding:12px 20px;position:sticky;top:0;z-index:20;
+     box-shadow:0 1px 6px rgba(0,0,0,.35)}
+.bar-in{max-width:1080px;margin:0 auto;display:flex;gap:9px;flex-wrap:wrap;align-items:center}
+.bar input[type=url]{flex:1;min-width:240px}
+input[type=url],input[type=text],input[type=number],input[type=time]{
+  background:#1F2226;border:1px solid #454A52;color:#E8EAED;border-radius:3px;padding:8px 10px;
+  font-family:var(--body);font-size:13.5px}
+input[type=number],input[type=time],#flag{font-family:var(--mono)}
+button{background:#E8EAED;color:#1F2226;border:0;border-radius:3px;padding:8px 15px;cursor:pointer;
+  font-family:var(--display);font-size:15px;font-weight:600;text-transform:uppercase;letter-spacing:.05em}
+button:hover{background:#fff}
+button.ghost{background:transparent;color:#B9BEC6;border:1px solid #454A52}
+button.ghost:hover{color:#fff;border-color:#7B828C}
+:focus-visible{outline:2px solid #F0B429;outline-offset:2px}
+.opts{max-width:1080px;margin:10px auto 0;display:none;gap:16px;flex-wrap:wrap;align-items:flex-end;
+  border-top:1px solid #454A52;padding-top:11px}
+.opts.show{display:flex}
+.o{display:flex;flex-direction:column;gap:4px}
+.o label{font-family:var(--display);font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:#9AA1AA}
+.o input{width:88px}
+.o.chk{flex-direction:row;align-items:center;gap:7px;padding-bottom:7px}
+.o.chk label{text-transform:none;letter-spacing:0;font-family:var(--body);font-size:13px;color:#E8EAED}
+textarea{width:100%;min-height:120px;background:#1F2226;border:1px solid #454A52;color:#E8EAED;
+  font-family:var(--mono);font-size:12px;padding:9px;border-radius:3px;margin-top:9px;display:none}
+textarea.show{display:block}
+
+/* ---------- status ---------- */
+.status{max-width:1080px;margin:16px auto;padding:13px 16px;border-radius:3px;
+  background:var(--paper);display:none;font-size:13.5px}
+.status.show{display:block}
+.status.err{border-left:4px solid var(--flag)}
+.status.ok{border-left:4px solid #2F7D4F}
+.status.warn{border-left:4px solid #B8860B}
+.status h3{font-family:var(--display);font-size:18px;margin:0 0 5px;text-transform:uppercase;letter-spacing:.04em}
+.status p,.status ul{margin:0 0 7px}
+.status ul{margin-left:18px}
+.status code{font-family:var(--mono);font-size:12.5px;background:var(--band);padding:1px 5px;border-radius:2px}
+.status .fallback{display:flex;gap:8px;flex-wrap:wrap;margin-top:9px}
+.status button{background:var(--ink);color:#fff}
+
+/* ---------- the sheet ---------- */
+#sheets{display:none;padding:22px 14px 70px}
+#sheets.show{display:block}
+.sheet{background:var(--paper);max-width:1080px;margin:0 auto 26px;padding:26px 30px 34px;
+  box-shadow:0 2px 10px rgba(0,0,0,.28)}
+.head{text-align:center;border-bottom:2px solid var(--rule-hard);padding-bottom:13px;margin-bottom:2px}
+.head .t{font-family:var(--display);font-size:27px;font-weight:700;text-transform:uppercase;letter-spacing:.1em}
+.head .h{font-family:var(--display);font-size:19px;font-weight:600;text-transform:uppercase;letter-spacing:.06em}
+.head .e{font-size:13.5px;color:var(--ink-2);margin-top:3px}
+.head .d{font-size:12.5px;color:var(--ink-3)}
+
+table{width:100%;border-collapse:collapse}
+thead th{
+  font-family:var(--display);font-size:12.5px;font-weight:600;text-transform:uppercase;
+  letter-spacing:.07em;color:var(--ink-2);text-align:left;padding:9px 8px 6px;
+  border-bottom:1.5px solid var(--rule-hard);white-space:nowrap;vertical-align:bottom}
+thead th.run{text-align:right;color:var(--ink)}
+thead tr.grp th{border-bottom:0;padding-bottom:1px;text-align:center;color:var(--ink-3);
+  font-size:11.5px;letter-spacing:.11em}
+td{padding:5px 8px;border-bottom:1px solid var(--rule);vertical-align:baseline}
+tr.cls td{
+  background:var(--band);font-family:var(--display);font-size:15px;font-weight:700;
+  text-transform:uppercase;letter-spacing:.07em;padding:8px;
+  border-top:1.5px solid var(--rule-hard);border-bottom:1px solid var(--rule-hard)}
+tr.cls td .n{float:right;font-family:var(--mono);font-size:11.5px;font-weight:400;
+  text-transform:none;letter-spacing:0;color:var(--ink-2)}
+td.grid{font-family:var(--mono);font-size:13.5px;font-weight:600;width:62px}
+td.no{font-family:var(--mono);font-size:13.5px;width:56px}
+td.nm{white-space:nowrap}
+td.car{color:var(--ink-2);font-size:13px}
+td.gap{font-family:var(--mono);font-size:13.5px;text-align:right;width:74px;white-space:nowrap}
+td.gap.flagged{color:var(--flag);font-weight:600;background:var(--flag-bg)}
+td.gap.none{color:var(--rule)}
+tr.co td.grid,tr.co td.car{color:var(--ink-3)}
+tr.co td{border-bottom:1px solid var(--rule)}
+tr.car2:not(.co){border-top:0}
+tbody tr:hover td{background:#F4F6F8}
+tbody tr.co:hover td{background:#F4F6F8}
+.foot{display:flex;justify-content:space-between;gap:18px;flex-wrap:wrap;
+  margin-top:14px;padding-top:10px;border-top:1px solid var(--rule);
+  font-size:11.5px;color:var(--ink-3)}
+.foot .k{font-family:var(--mono)}
+
+@media print{
+  body{background:#fff}
+  .bar,.status,.noprint{display:none !important}
+  #sheets{padding:0}
+  .sheet{box-shadow:none;margin:0;padding:0;max-width:none}
+  thead{display:table-header-group}
+  tr{page-break-inside:avoid}
+  tr.cls{page-break-after:avoid}
+  td.gap.flagged{background:transparent;text-decoration:underline}
+  @page{size:landscape;margin:12mm}
+}
+@media(max-width:720px){
+  .sheet{padding:16px 12px 24px}
+  td.car,th.car{display:none}
+}
+</style>
+</head>
+<body>
+
+<div class="bar">
+  <div class="bar-in">
+    <input type="url" id="url" spellcheck="false"
+           value="https://sololive.scca.com/26GRISSOMSO/GridSheets1.html"
+           placeholder="https://sololive.scca.com/…/GridSheets1.html">
+    <button id="load">Load sheet</button>
+    <button class="ghost" id="fileBtn">Open file</button>
+    <button class="ghost" id="pasteBtn">Paste source</button>
+    <button class="ghost" id="optBtn">Timing</button>
+    <button class="ghost" id="printBtn">Print</button>
+    <button class="ghost" id="csvBtn">CSV</button>
+    <input type="file" id="file" accept=".html,.htm,text/html" hidden>
+  </div>
+  <div class="bar-in"><textarea id="paste" placeholder="Paste the grid sheet page source here, then press Load sheet."></textarea></div>
+  <div class="opts" id="opts">
+    <div class="o"><label for="interval">Interval (s)</label><input type="number" id="interval" value="20" min="1"></div>
+    <div class="o"><label for="split">Split (s)</label><input type="number" id="split" value="120" min="0"></div>
+    <div class="o"><label for="runs">Runs</label><input type="number" id="runs" value="3" min="1" max="12"></div>
+    <div class="o"><label for="flag">Flag under</label><input type="text" id="flag" value="8:00"></div>
+    <div class="o chk"><input type="checkbox" id="stack"><label for="stack">Split adds to interval</label></div>
+    <div class="o chk"><input type="checkbox" id="empty"><label for="empty">Empty segments take a split</label></div>
+  </div>
+</div>
+
+<div class="status" id="status"></div>
+<div id="sheets"></div>
+
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c =>
+  ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+function fmtDur(s){
+  const h = Math.floor(s/3600), m = Math.floor((s%3600)/60), x = s%60;
+  return h ? `${h}:${String(m).padStart(2,"0")}:${String(x).padStart(2,"0")}`
+           : `${m}:${String(x).padStart(2,"0")}`;
+}
+function parseDur(txt){
+  const t = String(txt == null ? "" : txt).trim();
+  if(!t) return null;
+  if(/^\d+$/.test(t)) return parseInt(t,10);
+  const p = t.split(":").map(x => x.trim());
+  if(p.some(x => !/^\d+$/.test(x))) return null;
+  return p.reduce((a,b) => a*60 + parseInt(b,10), 0);
+}
+
+/* ---------------- parsing ---------------- */
+const NUMERIC = /^\d+$/;
+function rowsFromHtml(html){
+  const doc = new DOMParser().parseFromString(html, "text/html");
+  return Array.from(doc.querySelectorAll("tr")).map(tr =>
+    Array.from(tr.querySelectorAll("td,th")).map(c =>
+      c.textContent.replace(/\s+/g," ").trim()));
+}
+function harvest(rows, requireHeader){
+  const cars = [], headLines = [];
+  let klass = null, started = !requireHeader;
+  for(const cells of rows){
+    const filled = cells.filter(c => c !== "");
+    if(!filled.length) continue;
+    if(requireHeader && !started){
+      if(cells.some(c => /grid\s*#/i.test(c))){ started = true; continue; }
+      if(filled.length === 1) headLines.push(filled[0]);
+      continue;
+    }
+    if(cells.some(c => /grid\s*#/i.test(c))) continue;
+    if(filled.length === 1){ klass = filled[0]; continue; }
+    const grid = (cells[0]||"").trim(), number = (cells[1]||"").trim(), name = (cells[2]||"").trim();
+    if(!NUMERIC.test(number)) continue;
+    const desc = cells.slice(3).find(c => c !== "") || "";
+    if(grid) cars.push({ grid, klass: klass || "Unclassed", desc, drivers: [] });
+    else if(!cars.length) continue;
+    const car = cars[cars.length-1];
+    car.drivers.push({ number, name, position: car.drivers.length });
+  }
+  return { cars, headLines };
+}
+function parseGridSheet(html){
+  const rows = rowsFromHtml(html);
+  if(!rows.length) throw new Error("That page has no tables in it. Grid sheets are HTML tables — check the address points at a GridSheets page.");
+  const warnings = [];
+  let { cars, headLines } = harvest(rows, true);
+  if(!cars.length){
+    ({ cars, headLines } = harvest(rows, false));
+    if(cars.length) warnings.push("No “Grid #” heading was found, so every table on the page was read. Check the car and driver counts below before trusting the turnarounds.");
+  }
+  if(!cars.length) throw new Error("No cars found. The tables on that page have no car-number column.");
+  const classes = [];
+  for(const c of cars) if(!classes.includes(c.klass)) classes.push(c.klass);
+  const seen = new Set();
+  for(const c of cars){
+    if(seen.has(c.grid)) warnings.push(`Grid number ${c.grid} appears more than once; each row is treated as its own car.`);
+    seen.add(c.grid);
+  }
+  const head = { title:"", heat:"", event:"", dates:"" };
+  for(const l of headLines){
+    if(/^grid sheets?$/i.test(l)) head.title = l;
+    else if(/heat\s*:/i.test(l)) head.heat = l;
+    else if(/\d{1,2}\/\d{1,2}\/\d{2,4}/.test(l)) head.dates = l;
+    else if(!head.event && !/prontotiming/i.test(l) && l.length > 4) head.event = l;
+  }
+  return { cars, classes, warnings, head };
+}
+
+/* ---------------- schedule ---------------- */
+function buildSchedule(cars, classes, o){
+  const maxPos = cars.reduce((m,c) => Math.max(m, c.drivers.length), 0);
+  const releases = [];
+  let segIndex = 0, prevLast = null;
+  for(let run = 1; run <= o.runs; run++){
+    for(let pos = 0; pos < maxPos; pos++){
+      for(const klass of classes){
+        const members = cars.filter(c => c.klass === klass && c.drivers.length > pos);
+        if(!members.length && !o.keepEmpty) continue;
+        const t = prevLast === null ? 0 : prevLast + o.split + (o.stack ? o.interval : 0);
+        if(!members.length){ prevLast = t - o.interval; segIndex++; continue; }
+        members.forEach((car,j) => releases.push({
+          time: t + j*o.interval, car, driver: car.drivers[pos], run, pos, segIndex }));
+        prevLast = t + (members.length-1)*o.interval;
+        segIndex++;
+      }
+    }
+  }
+  return releases;
+}
+
+/* For every release, how long since THIS CAR last went out, either driver. */
+function turnarounds(releases){
+  const byCar = new Map();
+  for(const r of releases){
+    if(!byCar.has(r.car)) byCar.set(r.car, []);
+    byCar.get(r.car).push(r);
+  }
+  const map = new Map();               // car -> driver.number -> run -> seconds|null
+  for(const [car, list] of byCar){
+    list.sort((a,b) => a.time - b.time);
+    const per = new Map();
+    list.forEach((r,i) => {
+      if(!per.has(r.driver.number)) per.set(r.driver.number, new Map());
+      per.get(r.driver.number).set(r.run, i === 0 ? null : r.time - list[i-1].time);
+    });
+    map.set(car, per);
+  }
+  return map;
+}
+
+/* ---------------- state ---------------- */
+const S = { cars:[], classes:[], head:null, releases:[], turns:null, flag:480, runs:3, source:"" };
+function opts(){
+  return {
+    interval: Math.max(1, parseInt($("interval").value,10) || 20),
+    split: Math.max(0, parseInt($("split").value,10) || 0),
+    runs: Math.min(12, Math.max(1, parseInt($("runs").value,10) || 1)),
+    stack: $("stack").checked,
+    keepEmpty: $("empty").checked
+  };
+}
+function say(kind, title, body){
+  const el = $("status");
+  el.className = "status show " + kind;
+  el.innerHTML = `<h3>${esc(title)}</h3>${body||""}`;
+}
+
+/* ---------------- load ---------------- */
+async function loadFromUrl(url){
+  say("warn","Loading",`<p>Requesting <code>${esc(url)}</code>…</p>`);
+  let res;
+  try{ res = await fetch(url,{mode:"cors",credentials:"omit"}); }
+  catch(e){
+    say("err","The browser blocked that request",`
+      <p>The timing site doesn't let other pages read it directly. The sheet is fine — this browser
+      just won't hand it over. Two ways through:</p>
+      <ul><li>Open the sheet in a tab, save it with <code>Ctrl/Cmd + S</code>, then use <b>Open file</b>.</li>
+      <li>Or view source with <code>Ctrl/Cmd + U</code>, copy all of it, and use <b>Paste source</b>.</li></ul>
+      <div class="fallback">
+        <button onclick="document.getElementById('fileBtn').click()">Open file</button>
+        <button onclick="document.getElementById('pasteBtn').click()">Paste source</button>
+      </div>`);
+    return;
+  }
+  if(!res.ok){
+    say("err",`The server answered ${res.status}`,
+      `<p>Nothing came back for <code>${esc(url)}</code>. Check the heat number in the filename —
+       sheets run <code>GridSheets1.html</code>, <code>GridSheets2.html</code>, and so on.</p>`);
+    return;
+  }
+  ingest(await res.text(), url);
+}
+function ingest(html, label){
+  let p;
+  try{ p = parseGridSheet(html); }
+  catch(e){ say("err","That page didn't read as a grid sheet",`<p>${esc(e.message)}</p>`); return; }
+  S.cars = p.cars; S.classes = p.classes; S.head = p.head; S.source = label;
+  const drivers = S.cars.reduce((n,c)=>n+c.drivers.length,0);
+  let body = `<p>${S.cars.length} cars, ${drivers} drivers, ${S.classes.length} ${S.classes.length===1?"class":"classes"}.</p>`;
+  if(p.warnings.length) body += "<ul>"+p.warnings.map(w=>`<li>${esc(w)}</li>`).join("")+"</ul>";
+  say(p.warnings.length?"warn":"ok","Sheet loaded",body);
+  $("paste").classList.remove("show");
+  $("sheets").classList.add("show");
+  recompute();
+}
+
+/* ---------------- render ---------------- */
+function recompute(){
+  if(!S.cars.length) return;
+  const o = opts();
+  S.runs = o.runs;
+  S.flag = parseDur($("flag").value) ?? 480;
+  S.releases = buildSchedule(S.cars, S.classes, o);
+  S.turns = turnarounds(S.releases);
+  render();
+}
+
+function render(){
+  const runs = S.runs, h = S.head || {};
+  const cols = 4 + runs;
+  let out = `<div class="sheet"><div class="head">
+    <div class="t">${esc(h.title || "Grid Sheets")}</div>
+    ${h.heat ? `<div class="h">${esc(h.heat)}</div>` : ""}
+    ${h.event ? `<div class="e">${esc(h.event)}</div>` : ""}
+    ${h.dates ? `<div class="d">${esc(h.dates)}</div>` : ""}
+  </div><table><thead>
+    <tr class="grp"><th colspan="4"></th><th class="run" colspan="${runs}">Since this car last went out</th></tr>
+    <tr><th>Grid&nbsp;#</th><th>Car&nbsp;#</th><th>Name</th><th class="car">Car</th>`;
+  for(let r = 1; r <= runs; r++) out += `<th class="run">Run&nbsp;${r}</th>`;
+  out += `</tr></thead><tbody>`;
+
+  let klass = null;
+  for(const car of S.cars){
+    if(car.klass !== klass){
+      klass = car.klass;
+      const inK = S.cars.filter(c => c.klass === klass);
+      const dv = inK.reduce((n,c)=>n+c.drivers.length,0);
+      out += `<tr class="cls"><td colspan="${cols}">${esc(klass)}
+        <span class="n">${inK.length} cars · ${dv} drivers</span></td></tr>`;
+    }
+    const per = S.turns.get(car);
+    car.drivers.forEach((d,i) => {
+      const co = i > 0;
+      out += `<tr class="${co ? "co" : "car2"}">
+        <td class="grid">${co ? "" : esc(car.grid)}</td>
+        <td class="no">${esc(d.number)}</td>
+        <td class="nm">${esc(d.name)}</td>
+        <td class="car">${co ? "" : esc(car.desc)}</td>`;
+      const runMap = per ? per.get(d.number) : null;
+      for(let r = 1; r <= runs; r++){
+        const v = runMap ? runMap.get(r) : undefined;
+        if(v == null) out += `<td class="gap none">—</td>`;
+        else out += `<td class="gap${v < S.flag ? " flagged" : ""}">${fmtDur(v)}</td>`;
+      }
+      out += `</tr>`;
+    });
+  }
+
+  const o = opts();
+  const last = S.releases.length ? Math.max(...S.releases.map(x=>x.time)) : 0;
+  out += `</tbody></table><div class="foot">
+    <span>Cars leave <span class="k">${o.interval}s</span> apart · split <span class="k">${fmtDur(o.split)}</span>
+      · <span class="k">${runs}</span> runs · heat runs <span class="k">${fmtDur(last)}</span></span>
+    <span>A dash means the car hadn't been out yet. Turnarounds under
+      <span class="k">${fmtDur(S.flag)}</span> are marked.</span>
+  </div></div>`;
+  $("sheets").innerHTML = out;
+}
+
+/* ---------------- csv ---------------- */
+function csv(){
+  const runs = S.runs;
+  const head = ["Grid #","Car #","Name","Class","Car"];
+  for(let r=1;r<=runs;r++) head.push(`Run ${r}`);
+  const q = v => `"${String(v).replace(/"/g,'""')}"`;
+  const lines = [head.map(q).join(",")];
+  for(const car of S.cars){
+    const per = S.turns.get(car);
+    car.drivers.forEach((d,i) => {
+      const row = [i?"":car.grid, d.number, d.name, car.klass, i?"":car.desc];
+      const rm = per ? per.get(d.number) : null;
+      for(let r=1;r<=runs;r++){
+        const v = rm ? rm.get(r) : undefined;
+        row.push(v == null ? "" : fmtDur(v));
+      }
+      lines.push(row.map(q).join(","));
+    });
+  }
+  const url = URL.createObjectURL(new Blob([lines.join("\r\n")],{type:"text/csv"}));
+  const a = document.createElement("a");
+  a.href = url; a.download = "grid-sheet-turnarounds.csv"; a.click();
+  URL.revokeObjectURL(url);
+}
+
+/* ---------------- events ---------------- */
+$("load").addEventListener("click", () => {
+  const p = $("paste").value.trim();
+  if(p){ ingest(p, "pasted source"); return; }
+  const u = $("url").value.trim();
+  if(!u){ say("err","No address yet","<p>Put a grid sheet URL in the box, or use Paste source.</p>"); return; }
+  loadFromUrl(u);
+});
+$("url").addEventListener("keydown", e => { if(e.key === "Enter") $("load").click(); });
+$("pasteBtn").addEventListener("click", () => {
+  const t = $("paste"); t.classList.toggle("show");
+  if(t.classList.contains("show")) t.focus();
+});
+$("optBtn").addEventListener("click", () => $("opts").classList.toggle("show"));
+$("fileBtn").addEventListener("click", () => $("file").click());
+$("file").addEventListener("change", e => {
+  const f = e.target.files && e.target.files[0];
+  if(!f) return;
+  const fr = new FileReader();
+  fr.onload = () => ingest(String(fr.result), f.name);
+  fr.readAsText(f);
+});
+$("printBtn").addEventListener("click", () => window.print());
+$("csvBtn").addEventListener("click", csv);
+for(const id of ["interval","split","runs","flag","stack","empty"]){
+  $(id).addEventListener("input", recompute);
+  $(id).addEventListener("change", recompute);
+}
+</script>
+</body>
+</html>
